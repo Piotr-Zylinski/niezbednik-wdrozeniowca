@@ -1,0 +1,17 @@
+{
+ "version": "1.0.0",
+ "files": [
+  "bridge.py",
+  "niezbednik/__init__.py",
+  "niezbednik/core/__init__.py",
+  "niezbednik/core/io_offers.py",
+  "niezbednik/modules/__init__.py",
+  "niezbednik/modules/deduplikacja/__init__.py",
+  "niezbednik/modules/deduplikacja/engine.py",
+  "niezbednik/modules/deduplikacja/offer_text.py",
+  "niezbednik/modules/deduplikacja/report.py",
+  "niezbednik/modules/porzadek/__init__.py",
+  "niezbednik/modules/porzadek/engine.py",
+  "python_calamine.py"
+ ]
+}

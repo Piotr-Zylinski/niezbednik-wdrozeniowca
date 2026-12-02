@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: https:; style-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Niezbędnik wdrożeniowca</title>
+<link rel="icon" href="icon.ico">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">Niezbędnik<br>wdrożeniowca</div>
+    <div class="nav-label">FUNKCJE</div>
+    <nav id="nav">
+      <button class="nav-item active" data-view="dedup"><span class="nav-ico">⧉</span><span>Deduplikacja</span></button>
+      <button class="nav-item" data-view="order"><span class="nav-ico">☰</span><span>Porządek z ofertami</span></button>
+      <button class="nav-item disabled" data-soon="1" disabled><span class="nav-ico">⚠</span><span>Weryfikacja błędnych ofert<small>(dostępne wkrótce)</small></span></button>
+      <button class="nav-item disabled" data-soon="1" disabled><span class="nav-ico">⇄</span><span>Matchowanie<small>(dostępne wkrótce)</small></span></button>
+    </nav>
+    <div class="nav-bottom">
+      <button class="nav-item" data-view="settings"><span class="nav-ico">⚙</span><span>Ustawienia</span></button>
+      <div class="version" id="version">wersja w przeglądarce</div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="topbar">
+      <button class="link-btn" id="btn-reset" data-tip="Wyczyść wczytane pliki i wyniki w tej funkcji.">⟲ Resetuj</button>
+      <button class="icon-btn" id="btn-theme" aria-label="Zmień motyw" data-tip="Motyw jasny / ciemny">☾</button>
+      <button class="shield" id="btn-safe" type="button" data-tip-id="tip-safe"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3Z"/></svg><span id="safe-label">Tryb bezpieczny: włączony</span></button>
+    </div>
+    <template id="tip-safe"><b id="tip-safe-head"></b><br>
+      • Wgrany plik jest przetwarzany wyłącznie w Twojej przeglądarce, w pamięci tej karty. Nie trafia na żaden serwer, także po wyłączeniu trybu.<br>
+      • Strona nie używa ciasteczek, analityki ani liczników odwiedzin. Wyniki (pliki CSV i raporty) powstają na Twoim komputerze.<br>
+      • <b>Tryb włączony</b> (domyślnie): strona nie łączy się z żadnym innym serwerem. Wyłączone jest tylko porównywanie zdjęć. Kolumna „Zgodność” nadal porównuje zdjęcia po skrótach zapisanych w pliku.<br>
+      • <b>Tryb wyłączony</b>: przycisk „Porównaj” pokazuje zdjęcia ofert z grupy, pobierane prosto z adresów zapisanych w pliku. Do serwera zdjęć trafia tylko zapytanie o dany obrazek, bez żadnych danych z pliku.<br>
+      • Kliknij tarczę, aby przełączyć tryb. Po odświeżeniu strony tryb zawsze wraca do włączonego.</template>
+
+    <!-- ===================================================== DEDUPLIKACJA -->
+    <section class="view" id="view-dedup">
+      <header class="view-head">
+        <h1>Deduplikacja ofert</h1>
+        <p class="subtitle">Znajdź zdublowane oferty i wygeneruj plik przeniesienia historii (CSV).</p>
+      </header>
+
+      <div class="dd-top">
+        <div class="dd-left">
+          <fieldset class="card">
+            <legend>1. Plik wejściowy</legend>
+            <label class="btn file-btn">Wybierz plik…<input type="file" id="dd-file" accept=".xlsx,.xlsm,.csv"></label>
+            <div class="muted small" id="dd-file-info">Nie wybrano pliku. Możesz też przeciągnąć plik na stronę.</div>
+          </fieldset>
+          <fieldset class="card grow">
+            <legend>3. Szukaj</legend>
+            <button class="btn accent big" id="dd-search" disabled>Wyszukaj duble</button>
+            <div class="progress" id="dd-progress"><div></div></div>
+          </fieldset>
+        </div>
+        <fieldset class="card dd-filters">
+          <legend>2. Filtry</legend>
+          <div class="fcol">
+            <div class="head">Dopasuj po:</div>
+            <label class="chk"><input type="checkbox" id="f-sku" checked> SKU</label>
+            <label class="chk"><input type="checkbox" id="f-ean"> EAN</label>
+            <label class="chk"><input type="checkbox" id="f-name"> Nazwa</label>
+          </div>
+          <div class="fcol">
+            <div class="head">Gdy zaznaczono kilka pól:</div>
+            <label class="chk"><input type="radio" name="f-mode" value="all" checked> wszystkie muszą się zgadzać</label>
+            <label class="chk"><input type="radio" name="f-mode" value="any"> wystarczy jedno z nich</label>
+            <div class="head mt">Maks. ofert w grupie:</div>
+            <select id="f-limit">
+              <option value="none">bez limitu</option>
+              <option value="2">2 (tylko pary)</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </div>
+          <div class="fcol">
+            <div class="head">Różnica ceny:</div>
+            <label class="chk"><input type="radio" name="f-price" value="0" checked> Bez filtra ceny</label>
+            <label class="chk"><input type="radio" name="f-price" value="1"> do 5%</label>
+            <label class="chk"><input type="radio" name="f-price" value="2"> do 10%</label>
+            <label class="chk warn"><input type="radio" name="f-price" value="3"> do 15% (ostrożnie!)</label>
+          </div>
+          <div class="fcol">
+            <div class="head">Pomiń:</div>
+            <label class="chk"><input type="checkbox" id="f-skip-arch" checked> oferty zarchiwizowane</label>
+            <label class="chk"><input type="checkbox" id="f-skip-inact"> oferty nieaktywne</label>
+            <div class="head mt">Źródło oferty docelowej:</div>
+            <div class="dropdown" id="f-sources">
+              <button class="btn dd-toggle" type="button"><span>rss</span> ▾</button>
+              <div class="dropdown-menu"></div>
+            </div>
+            <button class="btn mt" id="f-save">Zapamiętaj filtry jako domyślne</button>
+          </div>
+        </fieldset>
+      </div>
+
+      <fieldset class="card results">
+        <legend>4. Sugerowane do deduplikacji</legend>
+        <div class="bar">
+          <span id="dd-summary"></span>
+          <span class="muted small right">znaczki: zielony = zgodne · czerwony = różnica · szary = brak danych</span>
+        </div>
+        <div class="bar">
+          <div class="dropdown" id="dd-columns">
+            <button class="btn dd-toggle" type="button">Kolumny ▾</button>
+            <div class="dropdown-menu"></div>
+          </div>
+          <button class="btn" id="dd-make-target" data-tip="Zaznacz w tabeli ofertę (kliknij wiersz), a potem ustaw ją jako docelową. Możesz też kliknąć ofertę dwukrotnie.">Ustaw jako docelową</button>
+          <button class="btn" id="dd-expand">Rozwiń / zwiń</button>
+          <span class="spacer"></span>
+          <button class="btn" id="dd-select-all">Zaznacz wszystkie</button>
+          <button class="btn" id="dd-select-none">Odznacz wszystkie</button>
+        </div>
+        <div class="rfilters">
+          <div class="head">Pokaż tylko grupy, w których:</div>
+          <div class="rf-lines">
+            <div class="rf-line">
+              <span>Zdjęcia:</span><label class="chk"><input type="checkbox" data-rf="Zdjęcie:ok"> zgodne</label><label class="chk"><input type="checkbox" data-rf="Zdjęcie:diff"> niezgodne</label>
+              <span>Nazwa:</span><label class="chk"><input type="checkbox" data-rf="Nazwa:ok"> zgodne</label><label class="chk"><input type="checkbox" data-rf="Nazwa:diff"> niezgodne</label>
+              <span>RSS:</span><label class="chk"><input type="checkbox" data-rf="RSS:ok"> zgodne</label><label class="chk"><input type="checkbox" data-rf="RSS:diff"> niezgodne</label>
+            </div>
+            <div class="rf-line">
+              <span>Cena:</span>
+              <label class="chk" data-tip="Tylko grupy, w których wszystkie oferty mają identyczną cenę (co do grosza)."><input type="checkbox" data-rf="Cena:identical"> identyczne (co do grosza)</label>
+              <label class="chk" data-tip="Tylko grupy, w których ceny nie są identyczne, ale mieszczą się w ustawionej „Różnicy ceny” (np. różnica 3% przy filtrze do 5%). Przy wyszukiwaniu bez filtra ceny: grupy z różnymi cenami."><input type="checkbox" data-rf="Cena:within"> zgodne z filtrem (różne, ale w tolerancji „Różnicy ceny”)</label>
+            </div>
+          </div>
+          <button class="btn" id="dd-rf-clear">Wyczyść</button>
+        </div>
+        <div class="bar findbar">
+          <span class="head">Znajdź ofertę:</span>
+          <input type="text" id="dd-find" disabled placeholder="ID, ID zewnętrzne, SKU, EAN lub nazwa">
+          <span>w polu:</span>
+          <select id="dd-find-field">
+            <option value="auto">Wszystkie pola</option>
+            <option value="id">ID</option>
+            <option value="ext">ID zewnętrzne</option>
+            <option value="sku">SKU</option>
+            <option value="ean">EAN</option>
+            <option value="name">Nazwa</option>
+          </select>
+          <button class="btn" id="dd-find-btn" disabled>Szukaj</button>
+          <button class="btn" id="dd-find-clear" disabled>Pokaż wszystkie grupy</button>
+          <span class="muted small">kilka ID oddziel spacją lub przecinkiem</span>
+        </div>
+        <div class="table-wrap" id="dd-table-wrap">
+          <table class="grid" id="dd-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="dd-empty">Wgraj plik z ofertami, ustaw filtry i kliknij „Wyszukaj duble”.</div>
+        </div>
+        <div class="export">
+          <div class="move">
+            <span>Przenieś:</span>
+            <label class="chk"><input type="checkbox" id="x-ratings" checked> oceny (ratings)</label>
+            <label class="chk"><input type="checkbox" id="x-sold" checked> sprzedane (soldCounters)</label>
+            <label class="chk"><input type="checkbox" id="x-redirect" checked> przekierowanie (redirect)</label>
+          </div>
+          <div class="effect" id="dd-effect"></div>
+          <button class="btn tall" id="dd-approval" disabled>Raport do akceptacji</button>
+          <div class="stack">
+            <button class="btn accent" id="dd-export" disabled>Generuj plik CSV</button>
+            <button class="btn" id="dd-report" disabled>Wyślij sprzedawcy raport</button>
+          </div>
+        </div>
+      </fieldset>
+      <div class="status" id="dd-status">Wgraj plik z ofertami, aby rozpocząć.</div>
+    </section>
+
+    <!-- ===================================================== PORZĄDEK -->
+    <section class="view hidden" id="view-order">
+      <header class="view-head col">
+        <h1>Porządek z ofertami</h1>
+        <p class="subtitle">Plik CSV, który porządkuje oferty w sklepie na podstawie pliku od sprzedawcy (archiwizacja, status i wybrane pola).</p>
+      </header>
+      <div class="two">
+        <fieldset class="card">
+          <legend>Tryb</legend>
+          <div class="bar">
+            <label class="chk"><input type="radio" name="o-mode" value="simple"> Uproszczony</label>
+            <label class="chk"><input type="radio" name="o-mode" value="standard" checked> Standardowy</label>
+            <label class="chk"><input type="radio" name="o-mode" value="advanced"> Zaawansowany</label>
+            <span class="spacer"></span>
+            <span class="warn-link" tabindex="0" data-tip-id="tip-warn">⚠ Kiedy nie używać?</span>
+          </div>
+          <p class="muted pre" id="o-steps"></p>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Pliki</legend>
+          <div class="head">Plik od sprzedawcy (plik A)</div>
+          <div class="muted small">Eksport ofert sprzedawcy z platformy sprzedażowej. Można dodać kilka plików.</div>
+          <div class="bar mt">
+            <label class="btn file-btn">Dodaj plik od sprzedawcy (plik A)…<input type="file" id="o-src-file" accept=".xlsx,.xlsm,.csv" multiple></label>
+            <button class="btn" id="o-src-remove" disabled>Usuń zaznaczony</button>
+            <button class="btn" id="o-src-clear" disabled>Wyczyść listę</button>
+          </div>
+          <table class="grid small-grid" id="o-src-table"><thead><tr><th>Plik A</th><th class="num">Ofert</th></tr></thead><tbody></tbody></table>
+          <hr>
+          <div class="head" id="o-shop-head">Plik ze sklepu (plik E)</div>
+          <div class="muted small">Eksport produktów sklepu. Potrzebny w trybie standardowym i zaawansowanym.</div>
+          <div class="bar mt">
+            <label class="btn file-btn" id="o-shop-btn">Dodaj plik ze sklepu (plik E)…<input type="file" id="o-shop-file" accept=".xlsx,.xlsm,.csv"></label>
+            <span class="muted small" id="o-shop-info">Nie wybrano pliku</span>
+          </div>
+          <label class="chk mt" data-tip="Produkty, których źródło pochodzenia w pliku ze sklepu (plik E) jest inne niż RSS (np. dodane ręcznie albo przez innego integratora), nie trafią do pliku CSV, więc nie zostaną zarchiwizowane ani zmienione."><input type="checkbox" id="o-protect" checked> Nie zmieniaj produktów spoza RSS (zalecane)</label>
+        </fieldset>
+      </div>
+      <template id="tip-warn"><b>UWAGA</b><br>Nie używaj tej funkcji, jeśli sprzedawca dodaje produkty samodzielnie (ręcznie) lub przez innego integratora niż RSS. Takich produktów nie ma w pliku od sprzedawcy (plik A), więc zostałyby zarchiwizowane (tryb standardowy i zaawansowany) albo pozostałyby zarchiwizowane po ręcznym archiwizowaniu wszystkich ofert (tryb uproszczony).</template>
+
+      <fieldset class="card hidden" id="o-extra-card">
+        <legend>Dodatkowe kolumny (z pliku sprzedawcy, plik A)</legend>
+        <div class="extra-grid" id="o-extra"></div>
+        <div class="muted small mt">Pole puste w pliku od sprzedawcy (plik A) = bez zmiany w sklepie. Ceny zawsze z kropką (np. 13.50).</div>
+      </fieldset>
+
+      <fieldset class="card results">
+        <legend id="o-prev-title">Podgląd pliku CSV</legend>
+        <div class="rfilters">
+          <div class="head">Pokaż tylko oferty, w których:</div>
+          <div class="rf-lines">
+            <div class="rf-line">
+              <span>Archiwizacja:</span>
+              <label class="chk"><input type="checkbox" data-of="arch_yes"> zostanie zarchiwizowana</label>
+              <label class="chk"><input type="checkbox" data-of="arch_no"> nie zostanie zarchiwizowana</label>
+              <span>Status po operacji:</span>
+              <label class="chk"><input type="checkbox" data-of="active"> aktywne</label>
+              <label class="chk"><input type="checkbox" data-of="inactive"> nieaktywne</label>
+            </div>
+            <div class="rf-line hidden" id="o-filter-line2"><span>Zmiana pola:</span></div>
+          </div>
+          <button class="btn" id="o-filters-clear">Wyczyść filtry</button>
+        </div>
+        <div class="bar findbar">
+          <span>Szukaj po ID zewnętrznym (externalId):</span>
+          <input type="text" id="o-find">
+          <button class="btn" id="o-find-clear">Wyczyść</button>
+          <span class="muted small" id="o-find-info"></span>
+          <span class="spacer"></span>
+          <span class="muted small help" tabindex="0" data-tip-id="tip-outcome">ⓘ Co oznaczają znaczki?</span>
+        </div>
+        <template id="tip-outcome"><b>Status po wgraniu pliku i operacji</b><br>Archiw.: ✓ nie zostanie zarchiwizowana, ✗ zostanie zarchiwizowana.<br>Status: ✓ active, ✗ inactive.<br>Pozostałe pola: ✓ pole zostanie zmienione (wartość z pliku A inna niż w sklepie), ✗ brak wartości w pliku A (pole bez zmian), szara kreska: kolumna niewybrana albo wartość taka sama jak w sklepie.<br>Kliknij ID zewnętrzne (externalId), aby skopiować je do schowka.</template>
+        <div class="table-wrap" id="o-table-wrap">
+          <table class="grid" id="o-table"><thead></thead><tbody></tbody></table>
+          <div class="empty" id="o-empty">Dodaj plik od sprzedawcy (plik A), aby zobaczyć podgląd.</div>
+        </div>
+      </fieldset>
+
+      <div class="card action">
+        <div class="info">
+          <div class="effect pre" id="o-summary"></div>
+          <div class="muted small mt" id="o-note"></div>
+        </div>
+        <div class="names">
+          <div class="head" data-tip="Automatyczna: porzadek_&lt;tryb&gt;_&lt;data&gt;.csv (przy kilku plikach z dopiskiem _1z3, _2z3…). Własna: po kliknięciu „Generuj plik CSV” wpiszesz nazwę dla każdego pliku.">Nazwa pliku:</div>
+          <label class="chk"><input type="radio" name="o-names" value="auto" checked> automatyczna</label>
+          <label class="chk"><input type="radio" name="o-names" value="custom"> własna nazwa pliku</label>
+        </div>
+        <button class="btn" id="o-source-only" disabled>Zapisz listę nowych ofert</button>
+        <button class="btn accent" id="o-generate" disabled>Generuj plik CSV</button>
+      </div>
+      <div class="status" id="o-status">Dodaj plik od sprzedawcy (plik A), aby rozpocząć.</div>
+    </section>
+
+    <!-- ===================================================== USTAWIENIA -->
+    <section class="view hidden" id="view-settings">
+      <header class="view-head col">
+        <h1>Ustawienia</h1>
+        <p class="subtitle">Ustawienia zapisują się automatycznie, tylko w tej przeglądarce na Twoim komputerze.</p>
+      </header>
+      <fieldset class="card narrow">
+        <legend>Wygląd</legend>
+        <label class="chk"><input type="radio" name="s-theme" value="light"> Motyw jasny</label>
+        <label class="chk"><input type="radio" name="s-theme" value="dark"> Motyw ciemny</label>
+      </fieldset>
+      <fieldset class="card narrow">
+        <legend>Pobierane pliki</legend>
+        <label class="chk"><input type="checkbox" id="s-backup"> Razem z plikiem CSV pobieraj kopię (backup) z opisem zmian</label>
+        <div class="muted small">Plik *_backup.csv: która oferta trafiła na którą, z nazwami, SKU, EAN, cenami i statusami. Pliki trafiają do folderu pobranych plików przeglądarki.</div>
+      </fieldset>
+      <fieldset class="card narrow">
+        <legend>Raport dla sprzedawcy</legend>
+        <div>Podpis na końcu raportu:</div>
+        <textarea id="s-signature" rows="4"></textarea>
+        <div class="muted small">Przycisk „Otwórz szkic maila” otwiera szkic w domyślnym programie pocztowym na Twoim komputerze. Strona niczego nie wysyła.</div>
+      </fieldset>
+      <fieldset class="card narrow">
+        <legend>Prywatność</legend>
+        <p>Strona działa w całości w Twojej przeglądarce. Wgrane pliki nie są nigdzie wysyłane ani zapisywane na serwerze. Po zamknięciu karty dane znikają. W pamięci przeglądarki zostają tylko ustawienia z tej zakładki i zapamiętane filtry.</p>
+        <button class="btn" id="s-clear">Usuń zapamiętane ustawienia i filtry</button>
+      </fieldset>
+    </section>
+  </main>
+</div>
+
+<div class="loader" id="loader">
+  <div class="loader-box">
+    <div class="spinner"></div>
+    <div id="loader-text">Uruchamianie silnika programu w przeglądarce…</div>
+    <div class="muted small">Pierwsze wejście może potrwać kilkanaście sekund. Kolejne są szybsze.</div>
+  </div>
+</div>
+<div class="modal-back hidden" id="modal"><div class="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast hidden" id="toast"></div>
+<div class="tooltip hidden" id="tooltip"></div>
+<div class="drop-hint hidden" id="drop-hint">Upuść plik, aby go wczytać</div>
+</body>
+</html>

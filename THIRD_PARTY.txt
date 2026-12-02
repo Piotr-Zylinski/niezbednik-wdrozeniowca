@@ -1,0 +1,10 @@
+Niezbędnik wdrożeniowca – wersja w przeglądarce
+
+Strona korzysta z następujących składników, serwowanych z tego samego adresu co strona:
+
+- Pyodide 314.0.8 (Python w przeglądarce) – Mozilla Public License 2.0
+  https://github.com/pyodide/pyodide
+- Python i jego biblioteka standardowa (w pakiecie Pyodide) – Python Software Foundation License
+  https://docs.python.org/3/license.html
+
+Kod programu: licencja MIT (plik LICENSE w repozytorium).
