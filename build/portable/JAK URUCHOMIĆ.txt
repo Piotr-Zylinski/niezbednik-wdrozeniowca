@@ -1,0 +1,12 @@
+Niezbędnik wdrożeniowca – wersja 1.0.0
+
+1. Rozpakuj całe archiwum ZIP (prawy przycisk myszy → "Wyodrębnij wszystkie...") do miejsca, w którym program ma zostać na stałe (np. Dokumenty).
+2. W rozpakowanym folderze kliknij dwukrotnie "Utwórz skrót na pulpicie.bat".
+   Na pulpicie (i w tym folderze) pojawi się skrót "Niezbędnik wdrożeniowca" z ikoną programu. Program uruchamia się z niego bez czarnego okna konsoli.
+   Jeśli przeniesiesz folder w inne miejsce, uruchom ten plik ponownie, żeby odświeżyć skrót.
+3. Program można też uruchomić plikiem "Uruchom Niezbędnik.bat".
+
+Ta wersja działa na oficjalnym Pythonie 3.15 z python.org (folder "python", pliki podpisane przez Python Software Foundation).
+Kod programu znajduje się w folderze "app" w postaci zwykłych plików tekstowych .py.
+Nie wymaga instalacji ani uprawnień administratora. Ustawienia zapisują się w %APPDATA%\NiezbednikWdrozeniowca.
+Program domyślnie działa w trybie bezpiecznym (bez połączeń sieciowych) i niczego nie wysyła.

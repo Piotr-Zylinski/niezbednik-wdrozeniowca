@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+build/tmp/
+bin/
+dist/
+instalator/
+wyniki/
+kopie_wynikow/
+*.xlsx
+*.csv
